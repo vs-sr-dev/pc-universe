@@ -12,12 +12,18 @@ No game data is here: bring your own disc image, as a cue sheet with its tracks.
 ## Status
 
 Playable: the introduction, dialogue, walking, the verb menus, going from room
-to room, the music, saving and loading. English and Italian have been tried.
-Nobody has played it to the end yet, but every scene the game uses loads.
+to room, the music, saving and loading. It has been played from the beginning to
+the end, with the mouse on. English and Italian have been tried.
 
 Saving is in the game's own menu (the verb bar, OPTIONS, the question mark, DISK
 I/O). There is one save, as on the console. It is kept in `nvram/universe.nvr`
 beside the program, the 1 KB of a CD32's memory byte for byte.
+
+With F, or `--files`, Save and Load open the system's dialog instead, and there
+can be as many saves as wanted (Windows only). Each file is a whole CD32 memory
+too, written and read by the game's own code; `universe.nvr` can be opened like
+the others, and is not written to while this is on. Either way, what a save
+replaces is kept in `nvram/previous`.
 
 Missing:
 
@@ -46,8 +52,9 @@ build/universe.exe "Universe.cue"
 | the two shoulders | Q, W | shoulders |
 | play | Enter | Start |
 
-M: the mouse, on or off (`--mouse` starts with it on). F11 or Alt+Enter: full screen. Esc: leave it, or quit. Q and W together skip the
-introduction.
+M: the mouse, on or off (`--mouse` starts with it on). F: saves as files, on or off
+(`--files`). F11 or Alt+Enter: full screen. Esc: leave it, or quit. Q and W together
+skip the introduction.
 
 In the game, a direction pressed twice makes Boris run, yellow goes straight to
 loading and saving, and play pauses.
@@ -91,6 +98,7 @@ build/universe.exe "Universe.cue" --frames 2600 --every 250 --out shots \
 | `amiga/hunk.*` | AmigaDOS load files |
 | `universe/universe.*` | the boot, the game's CD driver, the mouse |
 | `universe/window.*` | the SDL window |
+| `universe/filedialog.*` | Windows' own dialog to choose a save |
 
 Two things of the original are replaced, and the rest runs as it is on the disc:
 
@@ -99,7 +107,7 @@ Two things of the original are replaced, and the rest runs as it is on the disc:
    and `$8AF9C`, with one entry point: `d0` is the command (5 loads a file, 7
    plays tracks, 9 gives a track's length, 11 pauses, 12 resumes, 13 stops).
 
-`tests/eeprom.cpp` checks the memory chip alone. `tests/click.cpp`
+`tests/eeprom.cpp` checks the memory chip alone, and that what a save replaces is kept. `tests/click.cpp`
 the way short clicks are held. `tests/scenes.cpp` goes to
 each of the 58 entries of the game's table of scenes and takes a picture. Four are
 dead, and the game never names them: 12, 31, 52 and 53.

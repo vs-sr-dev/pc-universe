@@ -1,5 +1,7 @@
 // Universe (Core Design, 1994): what is this game's own, and not the machine's.
 #pragma once
+#include <filesystem>
+#include <functional>
 #include <string>
 #include "../amiga/amiga.h"
 #include "../amiga/cdaudio.h"
@@ -25,6 +27,11 @@ struct Universe {
         bool walking = false;                    // Boris is on his way to where a click has sent him
     } ms;
 
+    // Saves as files, where the console has the one in its memory.  With `pick` set, each time the game
+    // saves or loads it is asked for the file: an empty path is a change of mind, and nothing happens.
+    // A file is a whole console memory, and the game's own code still writes and reads what is in it.
+    std::function<std::filesystem::path(bool saving, int scene)> pick;
+
     Universe(Amiga& machine, const Disc& d) : m(machine), disc(d), cd(d) {}
     // for tests: to a scene (0-57) by one of its entrances, as soon as the game is in its main loop
     void go_to(int scene, int entrance = 0) { going_to = scene; going_by = entrance; }
@@ -40,6 +47,11 @@ struct Universe {
 
 private:
     int going_to = -1, going_by = 0;
+    std::filesystem::path file;      // what `pick` has answered, until the game is done with it
+    std::vector<uint8_t> memory;     // the console's, to go back to if it cannot be done
+    bool not_loaded = false;
+    bool memory_call();              // before the game saves or loads
+    void memory_done(bool saving);   // and after
     void mouse_frame();              // after the game has read the pad, each frame
     void walk_step();                // before the game takes the next step of a walk
     void cd_driver();                // the intro's CD-ROM driver, by its command number

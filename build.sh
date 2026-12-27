@@ -10,4 +10,4 @@ for f in amiga/*.cpp universe/*.cpp; do
 done
 wait
 [ ! -e build/obj/failed ] || { rm build/obj/failed; exit 1; }
-g++ -static -o build/universe.exe build/obj/*.o $(sdl2-config --static-libs | sed 's/-lSDL2main//; s/-mwindows//; s/-Dmain=SDL_main//')
+g++ -static -o build/universe.exe build/obj/*.o $(sdl2-config --static-libs | sed 's/-lSDL2main//; s/-mwindows//; s/-Dmain=SDL_main//') -lcomdlg32

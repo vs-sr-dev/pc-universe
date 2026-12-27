@@ -1,10 +1,12 @@
 #include "eeprom.h"
+#include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 
 namespace fs = std::filesystem;
 
-bool Eeprom::load(const std::string& path) {
+bool Eeprom::load(const fs::path& path) {
     std::ifstream f(path, std::ios::binary);
     std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), {});
     if (d.size() != mem.size()) return false;
@@ -13,10 +15,11 @@ bool Eeprom::load(const std::string& path) {
     return true;
 }
 
-bool Eeprom::save(const std::string& path) {
+bool Eeprom::save(const fs::path& path) {
     std::error_code ec;
-    if (const fs::path dir = fs::path(path).parent_path(); !dir.empty()) fs::create_directories(dir, ec);
-    const std::string tmp = path + ".tmp";
+    if (const fs::path dir = path.parent_path(); !dir.empty()) fs::create_directories(dir, ec);
+    fs::path tmp = path;
+    tmp += ".tmp";
     {
         std::ofstream f(tmp, std::ios::binary);
         f.write(reinterpret_cast<const char*>(mem.data()), std::streamsize(mem.size()));
@@ -26,6 +29,33 @@ bool Eeprom::save(const std::string& path) {
     if (ec) return false;
     dirty = false;
     return true;
+}
+
+bool Eeprom::save_keeping(const fs::path& path) {
+    std::error_code ec;
+    if (fs::exists(path, ec)) {
+        Eeprom old;
+        if (old.load(path) && old.mem == mem) { dirty = false; return true; }
+        const auto written = fs::last_write_time(path, ec);
+        if (ec) return false;
+        // the file's clock is not the system's: by how long ago it was
+        const time_t t = time(nullptr) - time_t(std::chrono::duration_cast<std::chrono::seconds>(fs::file_time_type::clock::now() - written).count());
+        char stamp[32];
+        strftime(stamp, sizeof stamp, " (%Y-%m-%d %H-%M-%S", localtime(&t));
+        const fs::path dir = path.parent_path() / "previous";
+        fs::create_directories(dir, ec);
+        fs::path copy;
+        for (int n = 1; copy.empty() || fs::exists(copy); n++) {
+            fs::path name = path.stem();
+            name += stamp;
+            name += n > 1 ? "-" + std::to_string(n) + ")" : ")";
+            name += path.extension();
+            copy = dir / name;
+        }
+        if (!fs::copy_file(path, copy, ec) || ec) return false;
+        fs::last_write_time(copy, written, ec);
+    }
+    return save(path);
 }
 
 // a whole byte from the machine: `out` low acknowledges it

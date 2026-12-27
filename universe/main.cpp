@@ -23,11 +23,12 @@ static uint32_t button(const std::string& s) {
 }
 
 static int usage() {
-    fprintf(stderr, "universe DISC.cue [--mouse] [--nvram FILE] [--verbose]    play, in a window\n"
+    fprintf(stderr, "universe DISC.cue [--mouse] [--files] [--nvram FILE] [--verbose]    play, in a window\n"
                     "universe DISC.cue --frames N [--snap N,N,...] [--every N] [--out DIR]\n"
                     "                  [--press FRAME+COUNT:BUTTON;...] [--mouse] [--nvram FILE] [--verbose]   without one\n"
                     "buttons: red blue green yellow play rw ff up down left right;\n"
                     "with --mouse also lmb, rmb, and mDX,DY to move it so much each frame;\n"
+                    "with --pick FILE;FILE;... each save or load takes the next one; an empty name cancels\n"
                     "sN or sN.E goes to scene N, by its entrance E, for tests\n");
     return 2;
 }
@@ -37,13 +38,19 @@ int main(int argc, char** argv) {
     uint64_t frames = 0, every = 0;
     std::set<uint64_t> snaps;
     std::vector<Press> presses;
-    bool verbose = false, mouse = false;
+    bool verbose = false, mouse = false, files = false, picking = false;
+    std::vector<std::string> picks;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         const bool more = i + 1 < argc;
         if (a == "--verbose") verbose = true;
         else if (a == "--mouse") mouse = true;
-        else if (a == "--frames" && more) frames = strtoull(argv[++i], nullptr, 10);
+        else if (a == "--files") files = true;
+        else if (a == "--pick" && more) {
+            std::stringstream s(argv[++i]);
+            for (std::string x; std::getline(s, x, ';');) picks.push_back(x);
+            picking = true;
+        } else if (a == "--frames" && more) frames = strtoull(argv[++i], nullptr, 10);
         else if (a == "--every" && more) every = strtoull(argv[++i], nullptr, 10);
         else if (a == "--out" && more) out = argv[++i];
         else if (a == "--nvram" && more) nvram = argv[++i];
@@ -78,7 +85,9 @@ int main(int argc, char** argv) {
         fprintf(stderr, "%s is not a CD32 memory (1024 bytes)\n", nvram.c_str());       // and would be overwritten
         return 1;
     }
-    if (!frames) return window_run(game, nvram);
+    if (!frames) return window_run(game, nvram, files);
+    size_t next = 0;
+    if (picking) game.pick = [&](bool, int) { return std::filesystem::path(next < picks.size() ? picks[next++] : ""); };
     std::filesystem::create_directories(out);
 
     const auto t0 = std::chrono::steady_clock::now();
@@ -105,7 +114,7 @@ int main(int argc, char** argv) {
             if (!png_write(out + name, px.data(), Amiga::VIEW_W, Amiga::VIEW_H * 2, Amiga::VIEW_W)) { fprintf(stderr, "cannot write %s\n", (out + name).c_str()); return 1; }
         }
     }
-    if (!nvram.empty() && m.eeprom.dirty && !m.eeprom.save(nvram)) { fprintf(stderr, "cannot write %s\n", nvram.c_str()); return 1; }
+    if (!nvram.empty() && m.eeprom.dirty && !m.eeprom.save_keeping(nvram)) { fprintf(stderr, "cannot write %s\n", nvram.c_str()); return 1; }
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     printf("%llu frames, %llu instructions, %.1f s (%.0f frames/s); pc $%06X sr $%04X\n", (unsigned long long)m.frame,
            (unsigned long long)m.instructions, s, double(m.frame) / s, m.cpu.pc, m.cpu.sr);

@@ -25,6 +25,7 @@ enum : uint32_t {
     V_ALLOWED = 0x3F,       // byte: ... but may use the controls all the same: the replies of a dialogue
     V_POINTER_X = 0x598, V_POINTER_Y = 0x59A,       // words: the pointer; with an offset, what it points at
     V_POINTED_X = 0x59C, V_POINTED_Y = 0x59E, V_OFFSET_X = 0x648, V_OFFSET_Y = 0x64A,
+    V_SCENE = 0x5A0,        // word
     V_ENTRANCE = 0x65A,     // word: which way into the next scene
     V_MENU_ITEM = 0x9A,     // word: the item the pad has chosen
     V_MENU_UNDER = 0x5FA,   // word: the item under the pointer, or -1
@@ -62,6 +63,19 @@ bool Universe::boot(std::string& err) {
         going_to = -1;
         return true;
     });
+    // saving and loading: one routine, d0 = 1 or 0, and its two callers
+    m.trap(CODE + 0xBEEA, [this](Amiga&) { return pick && m.long_at(CODE + 0xBEEA) == 0x48E72010 && memory_call(); });
+    m.trap(CODE + 0x9988, [this](Amiga&) { memory_done(true); return false; });
+    m.trap(CODE + 0x973E, [this](Amiga&) { memory_done(false); return false; });
+    // The game means to notice that nothing has been loaded, but the routine it closes its menu with ($679A)
+    // ends in a MOVE that clears N: it starts the room again.  With files that is only a change of mind,
+    // and leaves the menu open, as it does for a save.
+    m.trap(CODE + 0x96B6, [this](Amiga&) {
+        if (!not_loaded) return false;
+        not_loaded = false;
+        m.ret();
+        return true;
+    });
     // the mouse: each one lets the game's instruction run, if it is the one expected
     const auto hook = [this](uint32_t at, uint32_t code, std::function<bool()> f) {
         m.trap(CODE + at, [this, at, code, f](Amiga&) { return mouse && m.long_at(CODE + at) == code && f(); });
@@ -80,6 +94,34 @@ bool Universe::boot(std::string& err) {
         return true;
     });
     return true;
+}
+
+bool Universe::memory_call() {
+    const bool saving = m.cpu.d[0] & 0xFFFF;
+    not_loaded = false;
+    file = pick(saving, int(m.long_at(VARS + V_SCENE) >> 16));
+    memory = m.eeprom.mem;
+    if (!file.empty() && (saving || m.eeprom.load(file))) return false;
+    if (!file.empty()) fprintf(stderr, "%s is not a CD32 memory (1024 bytes)\n", file.string().c_str());
+    file.clear();
+    not_loaded = !saving;
+    m.cpu.d[0] = 0xFFFFFFFF;                        // not done, as when the memory does not answer
+    m.ret();
+    return true;
+}
+
+void Universe::memory_done(bool saving) {
+    if (file.empty()) return;
+    bool ok = !(m.cpu.d[0] >> 31);
+    if (ok && saving && !m.eeprom.save_keeping(file)) {
+        fprintf(stderr, "cannot write %s\n", file.string().c_str());
+        m.cpu.d[0] = 0xFFFFFFFF;
+        ok = false;
+    }
+    if (!ok) { m.eeprom.mem = memory; not_loaded = !saving; }
+    m.eeprom.dirty = false;                         // it is in its file: the console's own is left alone
+    if (verbose) printf("[frame %llu] %s %s%s\n", (unsigned long long)m.frame, saving ? "save to" : "load from", file.string().c_str(), ok ? "" : ": failed");
+    file.clear();
 }
 
 void Universe::mouse_frame() {

@@ -1,10 +1,13 @@
 #define SDL_MAIN_HANDLED
 #include "window.h"
 #include "click.h"
+#include "filedialog.h"
 #include <SDL2/SDL.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
+#include <filesystem>
 
 static uint32_t pad_state(SDL_GameController* gc) {
     const uint8_t* k = SDL_GetKeyboardState(nullptr);
@@ -33,7 +36,7 @@ static uint32_t pad_state(SDL_GameController* gc) {
     return p;
 }
 
-int window_run(Universe& game, const std::string& nvram) {
+int window_run(Universe& game, const std::string& nvram, bool files) {
     Amiga& m = game.m;
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
@@ -60,21 +63,52 @@ int window_run(Universe& game, const std::string& nvram) {
     const double frame_s = double(Amiga::LINE_CCK) * Amiga::LINES / 3546895.0, tick = double(SDL_GetPerformanceFrequency());
     double mx = 0, my = 0;                       // of the mouse's way, what has not made a whole pixel yet
     Click left, right;
+    const auto title = [&] {
+        SDL_SetWindowTitle(win, (std::string("Universe (M: mouse ") + (game.mouse ? "off" : "on") + (FILE_DIALOG ? std::string(", F: save files ") + (game.pick ? "off" : "on") : "") + ")").c_str());
+    };
     const auto set_mouse = [&](bool on) {
         left.clear();
         right.clear();
         game.mouse = on && !SDL_SetRelativeMouseMode(SDL_TRUE);
         if (!game.mouse) SDL_SetRelativeMouseMode(SDL_FALSE);
         SDL_GetRelativeMouseState(nullptr, nullptr);
-        SDL_SetWindowTitle(win, game.mouse ? "Universe - mouse on (M: off)" : "Universe (M: mouse)");
+        title();
     };
-    set_mouse(game.mouse);
     double due = double(SDL_GetPerformanceCounter()) / tick;
     bool open = true, alive = true, told = false;
     int quiet = 0;
     const auto keep = [&] {
-        if (!m.eeprom.save(nvram) && !told) { told = true; fprintf(stderr, "cannot write %s\n", nvram.c_str()); }
+        if (!m.eeprom.save_keeping(nvram) && !told) { told = true; fprintf(stderr, "cannot write %s\n", nvram.c_str()); }
     };
+    const std::filesystem::path folder = std::filesystem::path(nvram).parent_path();
+    const auto pick = [&](bool saving, int scene) {
+        const bool mouse = game.mouse;
+        set_mouse(false);                        // the dialog needs the pointer
+        std::filesystem::path name;
+        if (saving) {
+            char s[64];
+            const time_t now = time(nullptr);
+            const size_t n = size_t(snprintf(s, sizeof s, "scene %02d ", scene));
+            strftime(s + n, sizeof s - n, "%Y-%m-%d %H-%M.nvr", localtime(&now));
+            name = s;
+        } else name = newest_file(folder, ".nvr");
+        std::filesystem::path p = file_dialog(win, saving, folder, name);
+        set_mouse(mouse);
+        return p;
+    };
+    // Each way keeps to its own: with files the console's memory on disk is not written, and it comes back after.
+    const auto set_files = [&](bool on) {
+        if (m.eeprom.dirty) keep();
+        if (on && FILE_DIALOG) game.pick = pick;
+        else if (game.pick) {
+            game.pick = nullptr;
+            if (!m.eeprom.load(nvram)) m.eeprom.mem.assign(m.eeprom.mem.size(), 0xFF);
+        }
+        title();
+    };
+    if (files && !FILE_DIALOG) fprintf(stderr, "--files needs Windows\n");
+    set_mouse(game.mouse);
+    set_files(files);
     while (open && alive) {
         for (SDL_Event e; SDL_PollEvent(&e);) {
             if (e.type == SDL_QUIT) open = false;
@@ -91,6 +125,7 @@ int window_run(Universe& game, const std::string& nvram) {
                 const bool alt_enter = e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT);
                 if (e.key.keysym.sym == SDLK_F11 || alt_enter) SDL_SetWindowFullscreen(win, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
                 else if (e.key.keysym.sym == SDLK_m) set_mouse(!game.mouse);
+                else if (e.key.keysym.sym == SDLK_f) set_files(!game.pick);
                 else if (e.key.keysym.sym == SDLK_ESCAPE) { if (full) SDL_SetWindowFullscreen(win, 0); else open = false; }
             }
         }
