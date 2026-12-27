@@ -65,7 +65,9 @@ With the mouse on, the port reads it in that routine's place. Left click walks,
 or is the red button when the pointer is choosing something; the right button is
 the blue one, which opens the verbs and skips a line of dialogue. While the mouse
 is what was used last, the game cannot move the pointer, as it does in a menu to
-step from item to item; a direction on the pad gives it back. What counts is the tip of the
+step from item to item; a direction on the pad gives it back. A direction also
+stops a walk that a click has begun, which the engine alone would finish first;
+the walks the game itself orders go on to their end. What counts is the tip of the
 small arrow at the pointer's top left, not the middle of the hand. With the mouse off, the
 game runs exactly as on the console.
 

@@ -22,6 +22,7 @@ struct Universe {
         bool mouse_leads = false;
         int pointer_x = 0, pointer_y = 0;
         int click = 0;                           // frames a click still waits for the engine to take it
+        bool walking = false;                    // Boris is on his way to where a click has sent him
     } ms;
 
     Universe(Amiga& machine, const Disc& d) : m(machine), disc(d), cd(d) {}
@@ -40,5 +41,6 @@ struct Universe {
 private:
     int going_to = -1, going_by = 0;
     void mouse_frame();              // after the game has read the pad, each frame
+    void walk_step();                // before the game takes the next step of a walk
     void cd_driver();                // the intro's CD-ROM driver, by its command number
 };

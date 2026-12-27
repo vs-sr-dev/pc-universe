@@ -16,6 +16,10 @@ static constexpr uint32_t CD_DRIVER[] = {0x77BD8, CODE + 0xAB9C};
 static constexpr uint32_t VARS = CODE + 0x120D8;
 enum : uint32_t {
     V_CLICKED = 0x07,       // byte: walk to the pointer
+    V_WALK_NEW = 0x0D, V_WALKING = 0x19,            // bytes: a way has to be found; Boris is on it
+    V_WALK_RUN = 0x14, V_WALK_TURN = 0x1F, V_WALK_LAST = 0x39,      // bytes: how he goes
+    V_WALK_ROOM = 0x1A,     // byte: ... by a way of the room's own
+    V_WALK_LIST = 0x4D2,    // long: points still to walk to, 0 for none
     V_PANEL = 0x0F, V_PANEL_2 = 0x10,               // bytes: something is open below the scene, or over it
     V_LOCKED = 0x22,        // byte: the player is not in control
     V_ALLOWED = 0x3F,       // byte: ... but may use the controls all the same: the replies of a dialogue
@@ -63,7 +67,13 @@ bool Universe::boot(std::string& err) {
         m.trap(CODE + at, [this, at, code, f](Amiga&) { return mouse && m.long_at(CODE + at) == code && f(); });
     };
     hook(0x3322, 0x61000720, [this] { mouse_frame(); return false; });                    // the pad has been read
-    hook(0x5826, 0x50ED0009, [this] { ms.click = 0; m.ram[VARS + V_CLICKED] = 0; return false; });    // the click is taken
+    hook(0x5826, 0x50ED0009, [this] {                                                     // the click is taken
+        ms.click = 0;
+        ms.walking = true;
+        m.ram[VARS + V_CLICKED] = 0;
+        return false;
+    });
+    hook(0x5914, 0x4A2D000D, [this] { walk_step(); return false; });                      // the next step of a walk
     hook(0x3AA4, 0x67064A2D, [this] {                                                     // "no pointer while walking"
         if (m.ram[VARS + V_LOCKED] && !m.ram[VARS + V_ALLOWED]) return false;
         m.cpu.pc += 2;
@@ -101,6 +111,17 @@ void Universe::mouse_frame() {
     if (pressed && !m.long_at(VARS + V_POINTER_MODE) && !m.ram[VARS + V_LOCKED]) ms.click = 10;
     else if (ms.click) ms.click--;
     m.ram[VARS + V_CLICKED] = ms.click ? 0xFF : 0;
+}
+
+// The engine does not look at the pad until a walk is over, which was right when only the game began
+// one.  A walk that a click has begun gives way to the pad; the game's own go on to their end.
+void Universe::walk_step() {
+    uint8_t* v = &m.ram[VARS];
+    if (!v[V_WALK_NEW] && !v[V_WALKING]) ms.walking = false;
+    if (!ms.walking || !(m.pad & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT))) return;
+    if (v[V_LOCKED] || v[V_WALK_ROOM] || m.long_at(VARS + V_WALK_LIST)) return;
+    for (const uint32_t flag : {V_WALK_NEW, V_WALKING, V_WALK_RUN, V_WALK_TURN, V_WALK_LAST}) v[flag] = 0;
+    ms.walking = false;
 }
 
 void Universe::cd_driver() {
