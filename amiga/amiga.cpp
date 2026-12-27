@@ -125,7 +125,7 @@ uint16_t Amiga::custom_read(int r) {
     case INTENAR: return intena;
     case INTREQR: return intreq;
     case DENISEID: return 0xF8;                                                    // Lisa
-    case JOY0DAT: return 0;
+    case JOY0DAT: return uint16_t(mouse_y << 8 | mouse_x);
     case JOY1DAT: {
         const bool u = pad & PAD_UP, d = pad & PAD_DOWN, l = pad & PAD_LEFT, rt = pad & PAD_RIGHT;
         return uint16_t(l << 9 | (l != u) << 8 | rt << 1 | int(rt != d));
@@ -139,6 +139,7 @@ uint16_t Amiga::custom_read(int r) {
         if (pad_shift) low = pad_bit < 7 ? (pad & (PAD_BLUE >> pad_bit)) != 0 : pad_bit > 7;   // then a 1: it is a CD32 pad
         else low = pad & PAD_BLUE;
         if (low) w &= uint16_t(~0x4000);
+        if (mouse_right) w &= uint16_t(~0x0400);
         return w;
     }
     case ADKCONR: return 0;
@@ -244,6 +245,7 @@ uint8_t Amiga::cia_read(bool b, int r) {
     case 0: {
         uint8_t in = 0xFF;                                   // CIA-A: the fire buttons are bits 6 and 7
         if (!b && !pad_shift && (pad & PAD_RED)) in &= 0x7F;
+        if (!b && mouse_left) in &= 0xBF;
         return uint8_t((c.pra & c.ddra) | (in & ~c.ddra));
     }
     case 1: return uint8_t((c.prb & c.ddrb) | ~c.ddrb);
@@ -575,7 +577,7 @@ bool Amiga::run_frame() {
         while (cck < LINE_CCK) {
             copper(cck + 1);
             if (!traps.empty()) {
-                if (const auto t = traps.find(cpu.pc); t != traps.end()) { t->second(*this); continue; }
+                if (const auto t = traps.find(cpu.pc); t != traps.end()) { if (t->second(*this)) continue; }
             }
             cpu_debt += m68k_step(cpu);
             instructions++;

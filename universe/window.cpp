@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include "window.h"
 #include <SDL2/SDL.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -56,6 +57,14 @@ int window_run(Universe& game, const std::string& nvram) {
     SDL_GameController* gc = nullptr;
     // PAL: 3546895 colour clocks a second
     const double frame_s = double(Amiga::LINE_CCK) * Amiga::LINES / 3546895.0, tick = double(SDL_GetPerformanceFrequency());
+    double mx = 0, my = 0;                       // of the mouse's way, what has not made a whole pixel yet
+    const auto set_mouse = [&](bool on) {
+        game.mouse = on && !SDL_SetRelativeMouseMode(SDL_TRUE);
+        if (!game.mouse) SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_GetRelativeMouseState(nullptr, nullptr);
+        SDL_SetWindowTitle(win, game.mouse ? "Universe - mouse on (M: off)" : "Universe (M: mouse)");
+    };
+    set_mouse(game.mouse);
     double due = double(SDL_GetPerformanceCounter()) / tick;
     bool open = true, alive = true, told = false;
     int quiet = 0;
@@ -73,10 +82,25 @@ int window_run(Universe& game, const std::string& nvram) {
                 const bool full = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
                 const bool alt_enter = e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT);
                 if (e.key.keysym.sym == SDLK_F11 || alt_enter) SDL_SetWindowFullscreen(win, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+                else if (e.key.keysym.sym == SDLK_m) set_mouse(!game.mouse);
                 else if (e.key.keysym.sym == SDLK_ESCAPE) { if (full) SDL_SetWindowFullscreen(win, 0); else open = false; }
             }
         }
         m.pad = pad_state(gc);
+        int rx = 0, ry = 0;
+        const uint32_t held = SDL_GetRelativeMouseState(&rx, &ry);
+        if (game.mouse) {
+            float sx = 1, sy = 1;
+            SDL_RenderGetScale(ren, &sx, &sy);                       // a pixel of the game is two of the picture's
+            mx += rx / (sx * 2.0);
+            my += ry / (sy * 2.0);
+            const int px = std::clamp(int(mx), -100, 100), py = std::clamp(int(my), -100, 100);     // the counters are bytes
+            m.mouse_x = uint8_t(m.mouse_x + px);
+            m.mouse_y = uint8_t(m.mouse_y + py);
+            mx -= px;
+            my -= py;
+        }
+        game.buttons(game.mouse && (held & SDL_BUTTON_LMASK), game.mouse && (held & SDL_BUTTON_RMASK));
         const std::vector<uint8_t> before = m.eeprom.dirty ? m.eeprom.mem : std::vector<uint8_t>();
         alive = m.run_frame();
         // to disk once the game has left it alone for half a second

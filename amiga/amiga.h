@@ -1,6 +1,6 @@
 // The machine under the game: a CD32 as a game that has taken it over sees it.
 // 2 MB of chip RAM, the 68000 core at 14 MHz, the copper, the Blitter, the bitplanes,
-// the two CIAs and the CD32 pad.  No Kickstart: whatever a game asks of the ROM or of
+// the two CIAs, the CD32 pad and a mouse.  No Kickstart: whatever a game asks of the ROM or of
 // the CD drive is replaced at a trap (an address of its code, and a C++ function).
 //
 // Time is in colour clocks (CCK, 3.55 MHz): 227 a line, 313 lines a frame (PAL), four
@@ -42,13 +42,16 @@ struct Amiga {
     std::vector<uint8_t> ram;
     std::vector<uint32_t> fb;                    // FB_W x FB_H, 0xRRGGBB
     uint32_t pad = 0;                            // the pad in port 2: PadButton bits held
+    uint8_t mouse_x = 0, mouse_y = 0;            // the mouse in port 1: its counters, which wrap
+    bool mouse_left = false, mouse_right = false;
     Eeprom eeprom;                               // Akiko's $B80030
     uint64_t frame = 0;
     uint64_t instructions = 0;
 
     Amiga();
-    // the CPU reaching `pc` calls f instead of running what is there
-    void trap(uint32_t pc, std::function<void(Amiga&)> f) { traps[pc] = std::move(f); }
+    // the CPU reaching `pc` calls f first: true if it stood in for what is there (and moved the PC),
+    // false to run it as it is
+    void trap(uint32_t pc, std::function<bool(Amiga&)> f) { traps[pc] = std::move(f); }
     void ret() { cpu.pc = pop32(cpu); }          // the RTS of a trapped routine
     // one frame; false if the CPU has halted
     bool run_frame();
@@ -58,7 +61,7 @@ struct Amiga {
     void warn(const std::string& what);                      // on stderr, once each
 
 private:
-    std::unordered_map<uint32_t, std::function<void(Amiga&)>> traps;
+    std::unordered_map<uint32_t, std::function<bool(Amiga&)>> traps;
     std::set<std::string> warned;
 
     // ---- the beam ----
