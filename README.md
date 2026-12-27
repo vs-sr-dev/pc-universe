@@ -65,7 +65,8 @@ With the mouse on, the port reads it in that routine's place. Left click walks,
 or is the red button when the pointer is choosing something; the right button is
 the blue one, which opens the verbs and skips a line of dialogue. While the mouse
 is what was used last, the game cannot move the pointer, as it does in a menu to
-step from item to item; a direction on the pad gives it back. With the mouse off, the
+step from item to item; a direction on the pad gives it back. What counts is the tip of the
+small arrow at the pointer's top left, not the middle of the hand. With the mouse off, the
 game runs exactly as on the console.
 
 ## Tests
@@ -96,7 +97,8 @@ Two things of the original are replaced, and the rest runs as it is on the disc:
    and `$8AF9C`, with one entry point: `d0` is the command (5 loads a file, 7
    plays tracks, 9 gives a track's length, 11 pauses, 12 resumes, 13 stops).
 
-`tests/eeprom.cpp` checks the memory chip alone. `tests/scenes.cpp` goes to
+`tests/eeprom.cpp` checks the memory chip alone. `tests/click.cpp`
+the way short clicks are held. `tests/scenes.cpp` goes to
 each of the 58 entries of the game's table of scenes and takes a picture. Four are
 dead, and the game never names them: 12, 31, 52 and 53.
 

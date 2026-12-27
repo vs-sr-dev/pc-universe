@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 #include "window.h"
+#include "click.h"
 #include <SDL2/SDL.h>
 #include <algorithm>
 #include <cstdio>
@@ -58,7 +59,10 @@ int window_run(Universe& game, const std::string& nvram) {
     // PAL: 3546895 colour clocks a second
     const double frame_s = double(Amiga::LINE_CCK) * Amiga::LINES / 3546895.0, tick = double(SDL_GetPerformanceFrequency());
     double mx = 0, my = 0;                       // of the mouse's way, what has not made a whole pixel yet
+    Click left, right;
     const auto set_mouse = [&](bool on) {
+        left.clear();
+        right.clear();
         game.mouse = on && !SDL_SetRelativeMouseMode(SDL_TRUE);
         if (!game.mouse) SDL_SetRelativeMouseMode(SDL_FALSE);
         SDL_GetRelativeMouseState(nullptr, nullptr);
@@ -78,6 +82,10 @@ int window_run(Universe& game, const std::string& nvram) {
             else if (e.type == SDL_CONTROLLERDEVICEREMOVED && gc && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gc))) {
                 SDL_GameControllerClose(gc);
                 gc = nullptr;
+            } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+                if (e.button.button != SDL_BUTTON_LEFT && e.button.button != SDL_BUTTON_RIGHT) continue;
+                Click& b = e.button.button == SDL_BUTTON_LEFT ? left : right;
+                if (e.type == SDL_MOUSEBUTTONUP) b.release(); else if (game.mouse) b.press();
             } else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 const bool full = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
                 const bool alt_enter = e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT);
@@ -88,7 +96,7 @@ int window_run(Universe& game, const std::string& nvram) {
         }
         m.pad = pad_state(gc);
         int rx = 0, ry = 0;
-        const uint32_t held = SDL_GetRelativeMouseState(&rx, &ry);
+        SDL_GetRelativeMouseState(&rx, &ry);
         if (game.mouse) {
             float sx = 1, sy = 1;
             SDL_RenderGetScale(ren, &sx, &sy);                       // a pixel of the game is two of the picture's
@@ -100,7 +108,8 @@ int window_run(Universe& game, const std::string& nvram) {
             mx -= px;
             my -= py;
         }
-        game.buttons(game.mouse && (held & SDL_BUTTON_LMASK), game.mouse && (held & SDL_BUTTON_RMASK));
+        const bool l = left.frame(), r = right.frame();
+        game.buttons(game.mouse && l, game.mouse && r);
         const std::vector<uint8_t> before = m.eeprom.dirty ? m.eeprom.mem : std::vector<uint8_t>();
         alive = m.run_frame();
         // to disk once the game has left it alone for half a second
