@@ -1,0 +1,11 @@
+build/
+*.cue
+*.iso
+*.bin
+*.wav
+*.chd
+*.png
+*.exe
+*.o
+__pycache__/
+.claude/
