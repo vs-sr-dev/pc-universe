@@ -1,11 +1,13 @@
 # pc-universe
 
 *Universe* (Core Design, 1994), the Amiga CD32 version, on PC: the game's own
-68000 code running on a small CD32 written for it. What is known of the disc and
-of the game's formats is in
+68000 code running on [cd32kit](https://github.com/vs-sr-dev/cd32kit), a small CD32
+that was born here. What is known of the disc and of the game's formats is in
 [cd32-universe-doc](https://github.com/vs-sr-dev/cd32-universe-doc).
 
-It is also the start of **cd32kit**: `amiga/` knows nothing about Universe.
+The original program runs as it is on the disc, interpreted: this is not a static
+recompilation, and neither the repository nor the program built from it holds any of
+the game's code.
 
 ## BYOA — Bring Your Own Assets
 
@@ -33,19 +35,12 @@ too, written and read by the game's own code; `universe.nvr` can be opened like
 the others, and is not written to while this is on. Either way, what a save
 replaces is kept in `nvram/previous`.
 
-Missing:
-
-- Paula, dual playfield, FMODE other than 0, SuperHires, the rest of Akiko. What a
-  game asks of them is reported on stderr;
-- the time a CD takes to load, and the time a blit takes: both are instant;
-- the 68020's own instructions: the core is a 68000 that allows words at odd
-  addresses. Universe has not needed more so far;
-- native code: everything is interpreted, at about 480 frames a second without a
-  window.
+What cd32kit does not have, Universe has not needed so far; anything a game asks of it
+in vain is reported on stderr. It runs at about 480 frames a second without a window.
 
 ## Building and running
 
-With msys2 (ucrt64: `gcc`, `SDL2`):
+cd32kit is a submodule: clone with `--recursive`. With msys2 (ucrt64: `gcc`, `SDL2`):
 
 ```sh
 ./build.sh
@@ -99,11 +94,7 @@ build/universe.exe "Universe.cue" --frames 2600 --every 250 --out shots \
 
 | | |
 |---|---|
-| `amiga/m68k.*` | the 68000, from [mdkit](https://github.com/vs-sr-dev/mdkit) |
-| `amiga/amiga.*` | chip RAM, copper, Blitter, bitplanes, sprites, CIAs, the CD32 pad, a mouse |
-| `amiga/eeprom.*` | the CD32's non-volatile memory, on its two wires |
-| `amiga/disc.*`, `cdaudio.*` | cue sheets, ISO 9660, audio tracks |
-| `amiga/hunk.*` | AmigaDOS load files |
+| `cd32kit/` | the machine, a submodule: processor, chipset, pad, mouse, memory, disc |
 | `universe/universe.*` | the boot, the game's CD driver, the mouse |
 | `universe/window.*` | the SDL window |
 | `universe/filedialog.*` | Windows' own dialog to choose a save |

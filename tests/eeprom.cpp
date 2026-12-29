@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include "../amiga/eeprom.h"
+#include "../cd32kit/eeprom.h"
 
 static Eeprom e;
 static bool line = true;

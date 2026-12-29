@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include "../amiga/png.h"
+#include "../cd32kit/png.h"
 #include "../universe/universe.h"
 
 static constexpr int SCENES = 58;

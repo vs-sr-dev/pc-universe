@@ -8,7 +8,7 @@
 #include <sstream>
 #include "universe.h"
 #include "window.h"
-#include "../amiga/png.h"
+#include "../cd32kit/png.h"
 
 struct Press { uint64_t from, to; uint32_t button; int dx, dy, scene, entrance; };
 enum : uint32_t { MOUSE_LEFT = 1u << 30, MOUSE_RIGHT = 1u << 31 };

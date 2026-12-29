@@ -1,0 +1,3 @@
+[submodule "cd32kit"]
+	path = cd32kit
+	url = ../cd32kit

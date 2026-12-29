@@ -1,7 +1,7 @@
 // Clicks shorter than a frame, quick pairs and long presses, as the game will see them.
 #include <cstdio>
 #include <string>
-#include "../universe/click.h"
+#include "../cd32kit/click.h"
 
 // one character a frame: p press, r release, b both, . nothing; the answer is # down, - up
 static std::string play(const std::string& s) {

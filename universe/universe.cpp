@@ -1,7 +1,7 @@
 #include "universe.h"
 #include <algorithm>
 #include <cstdio>
-#include "../amiga/hunk.h"
+#include "../cd32kit/hunk.h"
 
 // `loader` opens intro.prg through dos.library, kills the system, unpacks what it read to
 // $70000 and jumps there.  The part that needs AmigaDOS is done here; the rest, from

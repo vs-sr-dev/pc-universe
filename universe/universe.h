@@ -3,9 +3,9 @@
 #include <filesystem>
 #include <functional>
 #include <string>
-#include "../amiga/amiga.h"
-#include "../amiga/cdaudio.h"
-#include "../amiga/disc.h"
+#include "../cd32kit/amiga.h"
+#include "../cd32kit/cdaudio.h"
+#include "../cd32kit/disc.h"
 
 struct Universe {
     Amiga& m;

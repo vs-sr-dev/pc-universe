@@ -1,6 +1,6 @@
 #define SDL_MAIN_HANDLED
 #include "window.h"
-#include "click.h"
+#include "../cd32kit/click.h"
 #include "filedialog.h"
 #include <SDL2/SDL.h>
 #include <algorithm>
